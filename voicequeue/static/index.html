@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoiceQueue</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{
+  --bg:#f6f5f2; --panel:#fff; --ink:#18181b; --muted:#6b6b73; --line:#e6e4df;
+  --accent:#2f5bea; --accent-soft:#eaf0ff; --ok:#16794a; --ok-soft:#e6f4ec;
+  --warn:#a15c00; --warn-soft:#fff3e0; --bad:#b42318; --bad-soft:#fdecea;
+  --radius:12px; --shadow:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111113; --panel:#1a1a1d; --ink:#ececef; --muted:#9a9aa3; --line:#2a2a2f;
+  --accent:#7c9bff; --accent-soft:#1d2540; --ok:#4cc38a; --ok-soft:#14281e;
+  --warn:#f0a33a; --warn-soft:#2c2112; --bad:#ff7b72; --bad-soft:#2e1614; --shadow:none;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.2px}
+.logo svg{width:22px;height:22px}
+.chips{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+.chip b{color:var(--ink);font-weight:600}
+.chip.live{border-color:transparent;background:var(--ok-soft);color:var(--ok)}
+.chip.demo{border-color:transparent;background:var(--warn-soft);color:var(--warn)}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+aside{display:flex;flex-direction:column;gap:16px;align-self:start;position:sticky;top:76px}
+@media (max-width:860px){aside{position:static}}
+h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.3px}
+textarea,input[type=text],input[type=number],select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:9px 11px;outline:none;resize:vertical}
+textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.kinds{display:flex;gap:6px;margin:10px 0}
+.kind{flex:1;padding:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13.5px}
+.kind.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.stepper button{border:0;background:var(--bg);width:32px;height:36px}
+.stepper span{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.btn.ok:hover{background:var(--ok-soft)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--bg);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.grow{flex:1}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:8px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font-weight:500}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tab .n{font-size:12px;margin-left:5px;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;transition:border-color .15s}
+.card.focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.meta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.tag{font-size:12px;padding:1px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.tag.long{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.tag.reply,.tag.quote{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.body{width:100%;border:0;background:transparent;padding:2px 0;resize:none;overflow:hidden;font-size:16px;line-height:1.65;white-space:pre-wrap}
+.body:focus{box-shadow:none}
+.target{font-size:13px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px;margin:6px 0;word-break:break-all}
+.foot{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+.count{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--muted);margin-right:auto}
+.count.over{color:var(--bad);font-weight:600}
+.inline{display:flex;gap:6px;margin-top:10px}
+.inline input{flex:1}
+.status{font-size:12.5px;padding:1px 8px;border-radius:6px}
+.status.sent{background:var(--ok-soft);color:var(--ok)}
+.status.failed,.status.unknown{background:var(--bad-soft);color:var(--bad)}
+.err{font-size:13px;color:var(--bad);margin-top:6px}
+.empty{text-align:center;color:var(--muted);padding:56px 20px;border:1px dashed var(--line);border-radius:var(--radius)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.voice-stat{display:flex;gap:16px;margin:4px 0 10px}
+.voice-stat div{font-size:12.5px;color:var(--muted)}
+.voice-stat b{display:block;font-size:22px;color:var(--ink);font-weight:650;line-height:1.2}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:" ▸"}
+details[open] summary::after{content:" ▾"}
+.field{margin-top:10px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;transition:.2s;pointer-events:none;max-width:80vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--panel)}
+.keys{font-size:12px;color:var(--muted);margin-top:14px;line-height:2}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-color-scheme:dark){.btn.primary{color:#0d1530}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2.2" fill="var(--accent)" stroke="none"/></svg>
+    VoiceQueue
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <aside>
+    <section class="panel">
+      <h2>写稿</h2>
+      <textarea id="idea" rows="4" placeholder="一个想法、一句话、一段草稿都行。&#10;留空就让它照你平时聊的话题自己写。"></textarea>
+      <div class="kinds" id="kinds">
+        <button class="kind on" data-k="short">短帖</button>
+        <button class="kind" data-k="long">长帖</button>
+        <button class="kind" data-k="reply">回复</button>
+        <button class="kind" data-k="quote">引用</button>
+      </div>
+      <div id="targetBox" hidden>
+        <input type="text" id="target" placeholder="原帖链接，比如 https://x.com/某人/status/123">
+        <textarea id="targetText" rows="3" style="margin-top:8px" placeholder="把原帖内容贴进来（它看不到链接里的内容）"></textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="stepper"><button id="minus" aria-label="少一条">−</button><span id="n">3</span><button id="plus" aria-label="多一条">+</button></div>
+        <button class="btn primary grow" id="go">写 3 条</button>
+      </div>
+      <p class="hint" id="writeHint"></p>
+    </section>
+
+    <section class="panel">
+      <h2>你的语气</h2>
+      <div class="voice-stat">
+        <div><b id="vSamples">0</b>你的帖子</div>
+        <div><b id="vLearned">0</b>批准过的稿</div>
+        <div><b id="vRejected">0</b>退回的稿</div>
+      </div>
+      <p class="hint" style="margin:0 0 10px">它只学这三样：你自己写过的、你批准的、你退回时说的理由。越用越像你。</p>
+      <div class="row">
+        <label class="btn grow" style="text-align:center">导入推特存档<input type="file" id="archive" accept=".js,.json,.txt" hidden></label>
+        <button class="btn" id="pasteBtn">粘贴</button>
+      </div>
+      <div id="pasteBox" hidden style="margin-top:10px">
+        <textarea id="paste" rows="5" placeholder="贴几条你自己写的帖子，每条之间空一行。"></textarea>
+        <button class="btn" id="pasteSave" style="margin-top:8px;width:100%">加入</button>
+      </div>
+      <p class="hint">存档在 X 的「设置 → 你的账号 → 下载数据存档」，用里面的 data/tweets.js。</p>
+    </section>
+
+    <section class="panel">
+      <details id="settings">
+        <summary>设置</summary>
+        <div class="field"><label>你是谁（一两句，写进每次提示里）</label><textarea id="sPersona" rows="3"></textarea></div>
+        <div class="field"><label>发帖时段（用逗号分隔，如 08:00-10:00, 19:00-23:00）</label><input type="text" id="sWindows"></div>
+        <div class="row field">
+          <div class="grow"><label>每天最多发</label><input type="number" id="sCap" min="1" max="100"></div>
+          <div class="grow"><label>两条至少隔（分钟）</label><input type="number" id="sGap" min="1" max="600"></div>
+        </div>
+        <div class="row field">
+          <div class="grow"><label>队列里至少备几条</label><input type="number" id="sFloor" min="0" max="30"></div>
+          <div class="grow"><label>几小时没人退回就自动发</label><input type="number" id="sAuto" min="0" max="72" step="0.5"></div>
+        </div>
+        <p class="hint">两个都填 0 表示：只在你点“写”时写，只在你批准后发。</p>
+        <div class="field"><label>禁用词（逗号分隔）</label><input type="text" id="sBanned"></div>
+        <div class="row field">
+          <div class="grow"><label>时区（相对格林尼治，小时）</label><input type="number" id="sTz" min="-12" max="14" step="0.5"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="sPremium"> 我有 X 会员，可以发长帖</label>
+        <button class="btn primary" id="sSave" style="margin-top:12px;width:100%">保存设置</button>
+      </details>
+      <div class="keys"><kbd>J</kbd><kbd>K</kbd> 上下切换　<kbd>A</kbd> 批准　<kbd>X</kbd> 退回　<kbd>E</kbd> 修改　<kbd>R</kbd> 重写</div>
+    </section>
+  </aside>
+
+  <section>
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-t="queue">待审<span class="n" id="nQueue">0</span></button>
+      <button class="tab" data-t="scheduled">已排期<span class="n" id="nScheduled">0</span></button>
+      <button class="tab" data-t="done">已发<span class="n" id="nDone">0</span></button>
+      <button class="tab" data-t="rejected">退回<span class="n" id="nRejected">0</span></button>
+    </nav>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const KIND = {short:"短帖", long:"长帖", reply:"回复", quote:"引用"};
+const STATUS = {sent:"已发出", failed:"没发出去", unknown:"不确定是否发出"};
+let S = null, tab = "queue", kind = "short", n = 3, focus = 0, busy = false;
+
+async function api(path, body, method){
+  const opt = {method: method || (body ? "POST" : "GET"), headers:{"X-VQ":"1","Content-Type":"application/json"}};
+  if (body) opt.body = JSON.stringify(body);
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(()=>({error:"服务器没有回应"}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function when(iso){
+  if(!iso) return "";
+  const d = new Date(iso), now = new Date();
+  const day = d.toDateString()===now.toDateString() ? "今天" : (new Date(now.getTime()+864e5).toDateString()===d.toDateString() ? "明天" : `${d.getMonth()+1}月${d.getDate()}日`);
+  return `${day} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
+function wlen(t){ let n=0; t=t.replace(/https?:\/\/\S+/g,"x".repeat(23)); for(const ch of t){const o=ch.codePointAt(0); n += (o<=0x10FF||(o>=0x2000&&o<=0x200D)||(o>=0x2010&&o<=0x201F)||(o>=0x2032&&o<=0x2037))?1:2;} return n; }
+
+async function load(){ S = await api("/api/state"); render(); }
+
+function render(){
+  const c = S.counts;
+  $("#chips").innerHTML =
+    (S.writer ? `<span class="chip live">写手 <b>${esc(S.writer)}</b></span>` : `<span class="chip demo" title="设置 VQ_LLM_API_KEY 后会真正调用模型">写手：演示模式</span>`) +
+    (S.x_connected ? `<span class="chip live">X 已连接</span>` : `<span class="chip demo" title="设置 X 的四个密钥后才会真的发出去">X 未连接：只演示不发送</span>`) +
+    `<span class="chip">今天已发 <b>${S.done.filter(p=>p.status==="sent"&&new Date(p.sent_at).toDateString()===new Date().toDateString()).length}</b> / ${S.settings.daily_cap}</span>` +
+    (S.error ? `<span class="chip" style="color:var(--bad)" title="${esc(S.error)}">后台出错</span>` : "");
+  $("#vSamples").textContent = S.samples;
+  $("#vLearned").textContent = S.learned;
+  $("#vRejected").textContent = S.rejected.filter(p=>p.reason).length;
+  $("#nQueue").textContent = S.queue.length;
+  $("#nScheduled").textContent = S.scheduled.length;
+  $("#nDone").textContent = S.done.length;
+  $("#nRejected").textContent = S.rejected.length;
+  $("#writeHint").textContent = S.samples < 10 ? "先导入你自己的帖子（至少十几条），写出来才会像你。" : "";
+  renderList();
+}
+
+function renderList(){
+  const items = S[tab];
+  const box = $("#list");
+  if(!items.length){
+    const msg = {
+      queue:["队列是空的","在左边写一个想法，或者直接点“写”让它自己找话题。"],
+      scheduled:["还没有排期的帖子","在待审里批准一条，它会自动排进下一个发帖时段。"],
+      done:["还没发过",""], rejected:["没有退回的稿子","退回时写一句理由，它下次就不会再这么写。"]}[tab];
+    box.innerHTML = `<div class="empty"><b>${msg[0]}</b>${msg[1]}</div>`; return;
+  }
+  focus = Math.min(focus, items.length-1);
+  box.innerHTML = items.map((p,i)=>card(p,i)).join("");
+  box.querySelectorAll("textarea.body").forEach(autosize);
+}
+
+function card(p,i){
+  const editable = tab==="queue" || (tab==="scheduled" && p.kind!=="reply" && p.kind!=="quote");
+  const over = p.length > p.limit;
+  let meta = `<span class="tag ${p.kind}">${KIND[p.kind]}</span>`;
+  if (tab==="scheduled") meta += p.due_at ? `<span>${when(p.due_at)} 发出</span>` : `<span>等你手动发</span>`;
+  if (tab==="done") meta += `<span class="status ${p.status}">${STATUS[p.status]}</span><span>${when(p.sent_at)}</span>` + (p.remote_id==="demo"?`<span>（演示）</span>`:"");
+  if (tab==="rejected" && p.reason) meta += `<span>理由：${esc(p.reason)}</span>`;
+  if (p.idea && tab==="queue") meta += `<span title="${esc(p.idea)}">来自：${esc(p.idea.slice(0,18))}${p.idea.length>18?"…":""}</span>`;
+  const target = p.target ? `<div class="target">${esc(p.target)}</div>` : "";
+  const body = editable
+    ? `<textarea class="body" data-id="${p.id}" rows="1">${esc(p.text)}</textarea>`
+    : `<div class="body">${esc(p.text)}</div>`;
+  let acts = "";
+  const manual = p.kind==="reply"||p.kind==="quote";
+  if (tab==="queue") acts = `
+    <button class="btn ghost" data-a="rewriteAsk" data-id="${p.id}">重写</button>
+    <button class="btn ghost" data-a="rejectAsk" data-id="${p.id}">退回</button>
+    <button class="btn ok" data-a="approve" data-id="${p.id}" ${over?"disabled":""}>${manual?"批准":"批准并排期"}</button>`;
+  if (tab==="scheduled") acts = manual
+    ? `<button class="btn ghost" data-a="back" data-id="${p.id}">撤回</button>
+       <a class="btn" href="${esc(p.intent)}" target="_blank" rel="noopener">在 X 里打开</a>
+       <button class="btn ok" data-a="sent-by-hand" data-id="${p.id}">我发了</button>`
+    : `<button class="btn ghost" data-a="back" data-id="${p.id}">撤回</button>
+       <button class="btn" data-a="now" data-id="${p.id}">现在就发</button>`;
+  if (tab==="done" && p.status==="unknown") acts = `
+    <button class="btn" data-a="resolveNo" data-id="${p.id}">没发出去</button>
+    <button class="btn ok" data-a="resolveYes" data-id="${p.id}">X 上有，已发出</button>`;
+  if (tab==="done" && p.status==="failed") acts = `<button class="btn" data-a="back" data-id="${p.id}">放回待审</button>`;
+  if (tab==="rejected") acts = `<button class="btn" data-a="back" data-id="${p.id}">放回待审</button>`;
+  const link = p.remote_id && !["demo","manual"].includes(p.remote_id) ? ` · <a href="https://x.com/i/status/${esc(p.remote_id)}" target="_blank" rel="noopener">查看</a>` : "";
+  return `<article class="card ${i===focus?"focus":""}" data-i="${i}">
+    <div class="meta">${meta}</div>${target}${body}
+    ${p.error?`<div class="err">${esc(p.error)}</div>`:""}
+    <div class="foot"><span class="count ${over?"over":""}" data-count="${p.id}">${p.length} / ${p.limit}${link}</span>${acts}</div>
+    <div class="slot" data-slot="${p.id}"></div>
+  </article>`;
+}
+
+function autosize(t){ t.style.height="auto"; t.style.height=t.scrollHeight+"px"; }
+function find(id){ for(const k of ["queue","scheduled","done","rejected"]){ const p=S[k].find(x=>x.id===id); if(p) return p; } }
+
+// ---------- events ----------
+$("#list").addEventListener("input", e=>{
+  if(!e.target.matches("textarea.body")) return;
+  autosize(e.target);
+  const p = find(e.target.dataset.id), len = wlen(e.target.value);
+  const c = document.querySelector(`[data-count="${p.id}"]`);
+  c.textContent = `${len} / ${p.limit}`; c.classList.toggle("over", len>p.limit);
+  const ap = e.target.closest(".card").querySelector('[data-a="approve"]'); if(ap) ap.disabled = len>p.limit;
+});
+$("#list").addEventListener("focusout", async e=>{
+  if(!e.target.matches("textarea.body")) return;
+  const p = find(e.target.dataset.id), text = e.target.value.trim();
+  if(!p || text===p.text) return;
+  try{ Object.assign(p, await api(`/api/posts/${p.id}/edit`,{text})); toast("已保存修改"); }catch(err){ toast(err.message); }
+});
+$("#list").addEventListener("click", async e=>{
+  const card = e.target.closest(".card"); if(card) setFocus(+card.dataset.i, false);
+  const b = e.target.closest("[data-a]"); if(!b) return;
+  await act(b.dataset.a, b.dataset.id, b);
+});
+
+async function act(a, id, btn){
+  const slot = document.querySelector(`[data-slot="${id}"]`);
+  if(a==="rejectAsk"||a==="rewriteAsk"){
+    const rej = a==="rejectAsk";
+    slot.innerHTML = `<div class="inline"><input type="text" placeholder="${rej?"为什么不要？比如：太像新闻稿 / 我不会这么说（可留空）":"怎么改？比如：再短一点 / 语气随意点 / 加个具体例子"}">
+      <button class="btn ${rej?"":"primary"}">${rej?"退回":"重写"}</button></div>`;
+    const inp = slot.querySelector("input"), go = slot.querySelector("button");
+    inp.focus();
+    const run = ()=>act(rej?"reject":"rewrite", id, go, inp.value.trim());
+    go.onclick = run; inp.onkeydown = ev=>{ if(ev.key==="Enter") run(); if(ev.key==="Escape") slot.innerHTML=""; };
+    return;
+  }
+  const extra = arguments[3];
+  const path = a==="resolveYes"||a==="resolveNo" ? "resolve" : a;
+  const body = a==="reject" ? {reason:extra||""} : a==="rewrite" ? {instruction:extra||"换个说法"} : a==="resolveYes" ? {sent:true} : a==="resolveNo" ? {sent:false} : {};
+  if(btn){ btn.disabled=true; if(a==="rewrite") btn.innerHTML='<span class="spin"></span>'; }
+  try{
+    const r = await api(`/api/posts/${id}/${path}`, body);
+    const msg = {approve: r.due_at ? `排到 ${when(r.due_at)}` : "已批准，去“已排期”里手动发", reject:"已退回，它会记住", rewrite:"已重写",
+      back:"已放回待审", "sent-by-hand":"已记为发出", now:"半分钟内发出", resolveYes:"已记为发出", resolveNo:"已记为没发出"}[a];
+    toast(msg); await load();
+  }catch(err){ toast(err.message); if(btn) btn.disabled=false; }
+}
+
+function setFocus(i, scroll=true){
+  const cards=[...document.querySelectorAll(".card")]; if(!cards.length) return;
+  focus = Math.max(0, Math.min(i, cards.length-1));
+  cards.forEach((c,j)=>c.classList.toggle("focus", j===focus));
+  if(scroll) cards[focus].scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+document.addEventListener("keydown", e=>{
+  if(e.target.matches("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) { if(e.key==="Escape") e.target.blur(); return; }
+  const items = S && S[tab]; if(!items || !items.length) return;
+  const p = items[focus];
+  const k = e.key.toLowerCase();
+  if(k==="j") setFocus(focus+1); else if(k==="k") setFocus(focus-1);
+  else if(tab==="queue" && k==="a") act("approve", p.id);
+  else if(tab==="queue" && k==="x") { e.preventDefault(); act("rejectAsk", p.id); }
+  else if(tab==="queue" && k==="r") { e.preventDefault(); act("rewriteAsk", p.id); }
+  else if(k==="e"){ const t=document.querySelector(`textarea[data-id="${p.id}"]`); if(t){ e.preventDefault(); t.focus(); t.setSelectionRange(t.value.length,t.value.length);} }
+});
+
+$("#tabs").addEventListener("click", e=>{
+  const t = e.target.closest(".tab"); if(!t) return;
+  tab = t.dataset.t; focus = 0;
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x===t));
+  renderList();
+});
+$("#kinds").addEventListener("click", e=>{
+  const b = e.target.closest(".kind"); if(!b) return;
+  kind = b.dataset.k;
+  document.querySelectorAll(".kind").forEach(x=>x.classList.toggle("on", x===b));
+  $("#targetBox").hidden = !(kind==="reply"||kind==="quote");
+  if(kind==="reply"||kind==="quote"){ n=Math.min(n,3); }
+  updN();
+});
+function updN(){ $("#n").textContent=n; $("#go").textContent = busy ? "正在写…" : `写 ${n} 条`; }
+$("#minus").onclick=()=>{ n=Math.max(1,n-1); updN(); };
+$("#plus").onclick=()=>{ n=Math.min(10,n+1); updN(); };
+$("#go").onclick = async ()=>{
+  if(busy) return; busy=true; updN(); $("#go").disabled=true; $("#go").innerHTML='<span class="spin"></span> 正在写…';
+  try{
+    const r = await api("/api/write",{kinds:Array(n).fill(kind), idea:$("#idea").value, target:$("#target").value, target_text:$("#targetText").value});
+    toast(`写好 ${r.made.length} 条` + (r.dropped.length?`，丢掉 ${r.dropped.length} 条不合格的（${[...new Set(r.dropped.map(d=>d.reason))].join("、")}）`:""));
+    $("#idea").value="";
+    tab="queue"; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x.dataset.t==="queue"));
+    await load();
+  }catch(err){ toast(err.message); }
+  busy=false; $("#go").disabled=false; updN();
+};
+
+// voice
+$("#pasteBtn").onclick=()=>{ $("#pasteBox").hidden=!$("#pasteBox").hidden; if(!$("#pasteBox").hidden) $("#paste").focus(); };
+$("#pasteSave").onclick=async()=>{
+  try{ const r=await api("/api/samples",{text:$("#paste").value}); toast(`加入 ${r.added} 条`); $("#paste").value=""; $("#pasteBox").hidden=true; await load(); }catch(err){ toast(err.message); }
+};
+$("#archive").onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const r=await api("/api/samples",{text:await f.text(), archive:true}); toast(`从存档里读到 ${r.found} 条，新加入 ${r.added} 条`); await load(); }catch(err){ toast("读不了这个文件："+err.message); }
+  e.target.value="";
+};
+
+// settings
+$("#settings").addEventListener("toggle", ()=>{
+  if(!$("#settings").open) return;
+  const s=S.settings;
+  $("#sPersona").value=s.persona; $("#sWindows").value=s.windows.map(w=>w.join("-")).join(", ");
+  $("#sCap").value=s.daily_cap; $("#sGap").value=s.min_gap_minutes; $("#sFloor").value=s.auto_floor;
+  $("#sAuto").value=s.auto_approve_hours; $("#sBanned").value=s.banned.join("，"); $("#sTz").value=s.timezone_offset_hours; $("#sPremium").checked=s.premium;
+});
+$("#sSave").onclick=async()=>{
+  const windows=$("#sWindows").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean).map(x=>x.split(/[-–~]/).map(y=>y.trim()));
+  if(windows.some(w=>w.length!==2||w.some(t=>!/^\d{1,2}:\d{2}$/.test(t)))) return toast("时段格式不对，例：08:00-10:00, 19:00-23:00");
+  try{
+    await api("/api/settings",{persona:$("#sPersona").value.trim(), windows, daily_cap:+$("#sCap").value, min_gap_minutes:+$("#sGap").value,
+      auto_floor:+$("#sFloor").value, auto_approve_hours:+$("#sAuto").value, timezone_offset_hours:+$("#sTz").value,
+      banned:$("#sBanned").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean), premium:$("#sPremium").checked});
+    toast("设置已保存"); await load();
+  }catch(err){ toast(err.message); }
+};
+
+load().catch(err=>toast(err.message));
+setInterval(()=>{ if(!document.activeElement.matches("input,textarea")) load().catch(()=>{}); }, 20000);
+</script>
+</body>
+</html>
